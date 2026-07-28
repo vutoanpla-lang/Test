@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bảng điều khiển Sản xuất — NML · NMC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg: #0b0f14;
+    --surface: #12181f;
+    --surface-2: #1a222b;
+    --border: #263140;
+    --border-soft: #1d2630;
+    --text-hi: #e9edf3;
+    --text-mid: #a7b2c2;
+    --text-low: #66748a;
+    --molten: #ff7a3d;
+    --molten-soft: rgba(255,122,61,.14);
+    --steel: #4fb2e8;
+    --steel-soft: rgba(79,178,232,.14);
+    --good: #43c98a;
+    --bad: #f2596b;
+    --amber: #f2c94c;
+    --radius: 10px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      radial-gradient(1200px 700px at 85% -10%, rgba(255,122,61,.06), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgba(79,178,232,.05), transparent 60%),
+      var(--bg);
+    color: var(--text-hi);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display:flex;
+  }
+  ::selection{ background: var(--molten-soft); color:#fff; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width: 250px;
+    flex-shrink:0;
+    background: linear-gradient(180deg, #0d1319, #0a0e13);
+    border-right: 1px solid var(--border-soft);
+    display:flex;
+    flex-direction:column;
+    padding: 22px 16px;
+    position: sticky;
+    top:0;
+    height:100vh;
+  }
+  .brand{
+    display:flex; align-items:center; gap:10px;
+    padding: 4px 6px 20px;
+    border-bottom: 1px solid var(--border-soft);
+    margin-bottom: 18px;
+  }
+  .brand-mark{
+    width:34px; height:34px; border-radius:8px;
+    background: linear-gradient(145deg, var(--molten), #c9491d);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow: 0 0 18px rgba(255,122,61,.35);
+    flex-shrink:0;
+  }
+  .brand-mark svg{ width:19px; height:19px; }
+  .brand-text .t1{ font-family:'Oswald', sans-serif; font-size:15px; font-weight:600; letter-spacing:.03em; line-height:1.15; }
+  .brand-text .t2{ font-size:10.5px; color:var(--text-low); letter-spacing:.08em; text-transform:uppercase; margin-top:2px; }
+
+  .nav-label{ font-size:10.5px; color:var(--text-low); text-transform:uppercase; letter-spacing:.12em; padding: 6px 10px; margin-top: 6px; }
+  .nav-item{
+    display:flex; align-items:center; gap:11px;
+    padding: 11px 12px;
+    border-radius: 8px;
+    color: var(--text-mid);
+    cursor:pointer;
+    font-size: 13.5px;
+    font-weight:500;
+    border: 1px solid transparent;
+    transition: .15s ease;
+    margin-bottom: 4px;
+  }
+  .nav-item .dot{ width:7px; height:7px; border-radius:50%; background: var(--text-low); flex-shrink:0; transition:.15s; }
+  .nav-item:hover{ background: var(--surface); color: var(--text-hi); }
+  .nav-item.active{ background: var(--molten-soft); color:#fff; border-color: rgba(255,122,61,.25); }
+  .nav-item.active .dot{ background: var(--molten); box-shadow: 0 0 8px var(--molten); }
+  .nav-item.active.nmc .dot{ background: var(--steel); box-shadow: 0 0 8px var(--steel); }
+  .nav-item.active.nmc{ background: var(--steel-soft); border-color: rgba(79,178,232,.25); }
+
+  .sidebar-foot{ margin-top:auto; display:flex; flex-direction:column; gap:8px; }
+  .btn{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    font-family:'Inter', sans-serif;
+    font-size: 13px; font-weight:600;
+    padding: 11px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-hi);
+    cursor:pointer;
+    transition: .15s ease;
+  }
+  .btn:hover{ background: var(--surface-2); border-color:#334155; }
+  .btn.primary{
+    background: linear-gradient(145deg, var(--molten), #d4551f);
+    border:none; color:#12080350; color:#1a0a02;
+    box-shadow: 0 4px 14px rgba(255,122,61,.25);
+  }
+  .btn.primary:hover{ filter: brightness(1.08); }
+  .btn svg{ width:15px; height:15px; flex-shrink:0; }
+  #fileInput{ display:none; }
+  .updated-note{ font-size:10.5px; color:var(--text-low); text-align:center; padding-top:2px; }
+
+  /* ---------- Main ---------- */
+  .main{ flex:1; min-width:0; padding: 26px 30px 60px; }
+  .topbar{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    margin-bottom: 22px; flex-wrap:wrap; gap:14px;
+  }
+  .topbar h1{
+    font-family:'Oswald', sans-serif; font-size: 25px; font-weight:600;
+    letter-spacing:.01em; margin:0 0 4px;
+  }
+  .topbar .sub{ color: var(--text-mid); font-size: 13px; }
+  .period-pill{
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    color: var(--molten); background: var(--molten-soft);
+    border:1px solid rgba(255,122,61,.3); padding:3px 9px; border-radius:20px;
+    letter-spacing:.03em; margin-left:8px;
+  }
+  .nmc-theme .period-pill{ color: var(--steel); background: var(--steel-soft); border-color: rgba(79,178,232,.3); }
+
+  .year-filters{ display:flex; gap:6px; }
+  .year-chip{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px; padding: 7px 13px; border-radius:7px;
+    border:1px solid var(--border); background: var(--surface); color: var(--text-mid);
+    cursor:pointer; transition:.15s;
+  }
+  .year-chip:hover{ color: var(--text-hi); }
+  .year-chip.active{ background: var(--molten-soft); border-color: rgba(255,122,61,.35); color:#fff; }
+  .nmc-theme .year-chip.active{ background: var(--steel-soft); border-color: rgba(79,178,232,.35); }
+
+  /* KPI row */
+  .kpi-grid{
+    display:grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 20px;
+  }
+  .kpi{
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 16px 16px 14px;
+    position:relative;
+    overflow:hidden;
+  }
+  .kpi::before{
+    content:""; position:absolute; top:0; left:0; right:0; height:2px;
+    background: linear-gradient(90deg, var(--molten), transparent);
+  }
+  .nmc-theme .kpi::before{ background: linear-gradient(90deg, var(--steel), transparent); }
+  .kpi .lbl{ font-size:11px; color: var(--text-low); text-transform:uppercase; letter-spacing:.08em; margin-bottom:9px; }
+  .kpi .val{ font-family:'IBM Plex Mono', monospace; font-size: 22px; font-weight:600; color: var(--text-hi); line-height:1; }
+  .kpi .unit{ font-size:12px; color: var(--text-low); font-weight:400; margin-left:3px; }
+  .kpi .delta{ display:flex; align-items:center; gap:4px; margin-top: 9px; font-size:11.5px; font-weight:600; }
+  .delta.up{ color: var(--good); }
+  .delta.down{ color: var(--bad); }
+  .delta .dtxt{ color: var(--text-low); font-weight:400; }
+
+  /* Panels */
+  .grid-2{ display:grid; grid-template-columns: 1.65fr 1fr; gap: 14px; margin-bottom:14px; }
+  .grid-2b{ display:grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom:14px; }
+  .panel{
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 18px 18px 10px;
+  }
+  .panel-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .panel-head h3{ font-family:'Oswald', sans-serif; font-size:14px; font-weight:500; letter-spacing:.02em; margin:0; color: var(--text-hi); }
+  .panel-head .hint{ font-size:11px; color: var(--text-low); }
+  .chart-wrap{ position:relative; height: 250px; }
+  .chart-wrap.short{ height: 210px; }
+
+  /* Gauge */
+  .gauge-panel{ display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .gauge-val{ font-family:'IBM Plex Mono', monospace; font-size: 30px; font-weight:600; margin-top:-64px; }
+  .gauge-cap{ font-size:11px; color:var(--text-low); text-transform:uppercase; letter-spacing:.08em; margin-top:2px; }
+  .gauge-row{ display:flex; justify-content:space-between; width:100%; margin-top:14px; padding-top:12px; border-top:1px solid var(--border-soft); }
+  .gauge-row .gi{ text-align:center; flex:1; }
+  .gauge-row .gi b{ display:block; font-family:'IBM Plex Mono', monospace; font-size:14px; color:var(--text-hi); }
+  .gauge-row .gi span{ font-size:10px; color:var(--text-low); text-transform:uppercase; letter-spacing:.06em; }
+
+  /* Table */
+  .table-scroll{ overflow-x:auto; }
+  table{ width:100%; border-collapse:collapse; font-family:'IBM Plex Mono', monospace; font-size:12px; }
+  thead th{
+    text-align:right; padding:9px 12px; color: var(--text-low);
+    text-transform:uppercase; font-size:10px; letter-spacing:.06em; font-weight:600;
+    border-bottom:1px solid var(--border); white-space:nowrap; position:sticky; top:0; background:var(--surface);
+  }
+  thead th:first-child, tbody td:first-child{ text-align:left; }
+  tbody td{ text-align:right; padding:8px 12px; color: var(--text-mid); white-space:nowrap; border-bottom:1px solid var(--border-soft); }
+  tbody tr:hover td{ background: var(--surface-2); color: var(--text-hi); }
+  tbody td:first-child{ color: var(--text-hi); font-weight:600; }
+  .tbl-max{ max-height: 320px; overflow-y:auto; }
+
+  /* Empty / toast */
+  .toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
+    background: var(--surface-2); border:1px solid var(--border); color:var(--text-hi);
+    padding: 12px 18px; border-radius:8px; font-size:13px; display:flex; align-items:center; gap:9px;
+    opacity:0; pointer-events:none; transition:.25s ease; z-index:50; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast .dotok{ width:8px; height:8px; border-radius:50%; background:var(--good); }
+  .toast .doterr{ width:8px; height:8px; border-radius:50%; background:var(--bad); }
+
+  @media (max-width: 1180px){
+    .kpi-grid{ grid-template-columns: repeat(3,1fr); }
+    .grid-2, .grid-2b{ grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px){
+    body{ flex-direction:column; }
+    .sidebar{ width:100%; height:auto; position:relative; flex-direction:row; flex-wrap:wrap; }
+    .brand{ border-bottom:none; margin-bottom:0; padding-bottom:0; width:100%; }
+    .sidebar-foot{ margin-top:14px; flex-direction:row; width:100%; }
+    .kpi-grid{ grid-template-columns: repeat(2,1fr); }
+    .main{ padding: 18px 14px 40px; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M4 18h16M6 18l1.5-9h9L18 18M9 9V5h6v4" stroke="#0b0f14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="brand-text">
+      <div class="t1">SẢN XUẤT<br>CONTROL</div>
+      <div class="t2">Luyện · Cán thép</div>
+    </div>
+  </div>
+
+  <div class="nav-label">Xưởng sản xuất</div>
+  <div class="nav-item active" data-plant="NML" id="navNML">
+    <span class="dot"></span> NML — Nhà máy luyện
+  </div>
+  <div class="nav-item nmc" data-plant="NMC" id="navNMC">
+    <span class="dot"></span> NMC — Nhà máy cán
+  </div>
+
+  <div class="sidebar-foot">
+    <button class="btn primary" id="btnImport">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Nhập dữ liệu mới
+    </button>
+    <button class="btn" id="btnReset">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Khôi phục dữ liệu gốc
+    </button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+    <div class="updated-note" id="updatedNote">Dữ liệu gốc từ Data.xlsx</div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div>
+      <h1 id="pageTitle">NML — Nhà máy luyện <span class="period-pill" id="periodPill">T1.2024 – T7.2026</span></h1>
+      <div class="sub" id="pageSub">Sản lượng, tiêu hao và chi phí luyện phôi theo tháng</div>
+    </div>
+    <div class="year-filters" id="yearFilters"></div>
+  </div>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-head">
+        <h3 id="chart1Title">Sản lượng theo tháng — so sánh theo năm</h3>
+        <div class="hint">tấn</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartProduction"></canvas></div>
+    </div>
+    <div class="panel gauge-panel">
+      <div class="panel-head" style="width:100%;">
+        <h3 id="gaugeTitle">Tỷ trọng lò</h3>
+        <div class="hint">tháng gần nhất</div>
+      </div>
+      <div class="chart-wrap short" style="width:100%;"><canvas id="chartGauge"></canvas></div>
+      <div class="gauge-val" id="gaugeVal">—</div>
+      <div class="gauge-cap" id="gaugeCap">% PHÔI NÓNG / SẢN LƯỢNG</div>
+      <div class="gauge-row" id="gaugeRow"></div>
+    </div>
+  </div>
+
+  <div class="grid-2b">
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Cơ cấu chi phí theo tháng</h3>
+        <div class="hint" id="costUnit">VNĐ</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartCost"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Tổng chi phí &amp; đơn giá / tấn</h3>
+        <div class="hint">VNĐ/tấn</div>
+      </div>
+      <div class="chart-wrap"><canvas id="chartUnitCost"></canvas></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <h3>Bảng dữ liệu chi tiết</h3>
+      <div class="hint" id="rowCountHint">— dòng</div>
+    </div>
+    <div class="table-scroll tbl-max">
+      <table id="dataTable">
+        <thead><tr id="tableHead"></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"><span class="dotok" id="toastDot"></span><span id="toastMsg"></span></div>
+
+<script>
+/* ============== EMBEDDED DEFAULT DATA ============== */
+const DEFAULT_NML = [{"thoiGian": "T1.24", "thang": 1, "sanLuong": 43371.742, "phoiNong": 38940.798, "phoiRaKho": 4430.944, "phoiCatNauLai": null, "soMe": 1023, "phuGia": 432859.08, "dienLo": 24990346, "pt": 2616983, "cheBien": 719700, "tongCong": 27607329, "nam": 2024, "tyTrongLo": 42.397, "pgFerro": 9.98, "giaiDoan": "trước đó"}, {"thoiGian": "T2.24", "thang": 2, "sanLuong": 24407.304, "phoiNong": 21990.708, "phoiRaKho": 2416.596, "phoiCatNauLai": null, "soMe": 578, "phuGia": 258845.02, "dienLo": 13934099, "pt": 1539365, "cheBien": 451500, "tongCong": 15473464, "nam": 2024, "tyTrongLo": 42.227, "pgFerro": 10.605, "giaiDoan": "trước đó"}, {"thoiGian": "T3.24", "thang": 3, "sanLuong": 43982.019, "phoiNong": 37496.13, "phoiRaKho": 6485.889, "phoiCatNauLai": null, "soMe": 1024, "phuGia": 450381.04, "dienLo": 25079508, "pt": 2620687, "cheBien": 830200, "tongCong": 27700195, "nam": 2024, "tyTrongLo": 42.951, "pgFerro": 10.24, "giaiDoan": "trước đó"}, {"thoiGian": "T4.24", "thang": 4, "sanLuong": 39543.949, "phoiNong": 36678.69, "phoiRaKho": 2865.259, "phoiCatNauLai": null, "soMe": 944, "phuGia": 407610.02, "dienLo": 22795404, "pt": 2381269, "cheBien": 720300, "tongCong": 25176673, "nam": 2024, "tyTrongLo": 41.89, "pgFerro": 10.308, "giaiDoan": "trước đó"}, {"thoiGian": "T5.24", "thang": 5, "sanLuong": 45044.678, "phoiNong": 40837.416, "phoiRaKho": 4207.262, "phoiCatNauLai": null, "soMe": 1073, "phuGia": 441410.02, "dienLo": 25664313, "pt": 2515410, "cheBien": 861200, "tongCong": 28179723, "nam": 2024, "tyTrongLo": 41.98, "pgFerro": 9.799, "giaiDoan": "trước đó"}, {"thoiGian": "T6.24", "thang": 6, "sanLuong": 46757.555, "phoiNong": 43446.936, "phoiRaKho": 3310.619, "phoiCatNauLai": null, "soMe": 1125, "phuGia": 448666, "dienLo": 27112572, "pt": 2455619, "cheBien": 812700, "tongCong": 29568191, "nam": 2024, "tyTrongLo": 41.562, "pgFerro": 9.596, "giaiDoan": "trước đó"}, {"thoiGian": "T7.24", "thang": 7, "sanLuong": 45445.88, "phoiNong": 41687.868, "phoiRaKho": 3758.012, "phoiCatNauLai": null, "soMe": 1105, "phuGia": 435395.03, "dienLo": 26782220, "pt": 2497863, "cheBien": 840400, "tongCong": 29280083, "nam": 2024, "tyTrongLo": 41.127, "pgFerro": 9.581, "giaiDoan": "trước đó"}, {"thoiGian": "T8.24", "thang": 8, "sanLuong": 39838.803, "phoiNong": 37495.344, "phoiRaKho": 2343.459, "phoiCatNauLai": null, "soMe": 966, "phuGia": 376054.97, "dienLo": 22898083, "pt": 2259003, "cheBien": 696800, "tongCong": 25157086, "nam": 2024, "tyTrongLo": 41.241, "pgFerro": 9.439, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T9.24", "thang": 9, "sanLuong": 40900.335, "phoiNong": 38057.334, "phoiRaKho": 2843.001, "phoiCatNauLai": null, "soMe": 1010, "phuGia": 387105.01, "dienLo": 23730482, "pt": 2480212, "cheBien": 656300, "tongCong": 26210694, "nam": 2024, "tyTrongLo": 40.495, "pgFerro": 9.465, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T10.24", "thang": 10, "sanLuong": 43836.53, "phoiNong": 41433.204, "phoiRaKho": 2403.326, "phoiCatNauLai": null, "soMe": 1092, "phuGia": 432834.97, "dienLo": 25127214, "pt": 2438896, "cheBien": 882300, "tongCong": 27566110, "nam": 2024, "tyTrongLo": 40.143, "pgFerro": 9.874, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T11.24", "thang": 11, "sanLuong": 45131.334, "phoiNong": 42486.444, "phoiRaKho": 2644.89, "phoiCatNauLai": null, "soMe": 1129, "phuGia": 436467.01, "dienLo": 25711228, "pt": 2546026, "cheBien": 702100, "tongCong": 28257254, "nam": 2024, "tyTrongLo": 39.975, "pgFerro": 9.671, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T12.24", "thang": 12, "sanLuong": 47406.804, "phoiNong": 44348.478, "phoiRaKho": 3058.326, "phoiCatNauLai": null, "soMe": 1160, "phuGia": 452028.96, "dienLo": 26851743, "pt": 2490264, "cheBien": 670600, "tongCong": 29342007, "nam": 2024, "tyTrongLo": 40.868, "pgFerro": 9.535, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T1.25", "thang": 1, "sanLuong": 35274.37, "phoiNong": 33431.724, "phoiRaKho": 1842.646, "phoiCatNauLai": 158.981, "soMe": 849, "phuGia": 348710.96, "dienLo": 19888215, "pt": 1965648, "cheBien": 620300, "tongCong": 21853863, "nam": 2025, "tyTrongLo": 41.548, "pgFerro": 9.886, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T2.25", "thang": 2, "sanLuong": 40960.556, "phoiNong": 38479.416, "phoiRaKho": 2481.14, "phoiCatNauLai": 235.3, "soMe": 1011, "phuGia": 390222.0, "dienLo": 22687206, "pt": 2069965, "cheBien": 647300, "tongCong": 24757171, "nam": 2025, "tyTrongLo": 40.515, "pgFerro": 9.527, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T3.25", "thang": 3, "sanLuong": 51802.902, "phoiNong": 49178.448, "phoiRaKho": 2624.454, "phoiCatNauLai": 369.94, "soMe": 1285, "phuGia": 500217.98, "dienLo": 28806069, "pt": 2483872, "cheBien": 790700, "tongCong": 31289941, "nam": 2025, "tyTrongLo": 40.314, "pgFerro": 9.656, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T4.25", "thang": 4, "sanLuong": 48884.222, "phoiNong": 46191.648, "phoiRaKho": 2692.574, "phoiCatNauLai": 316.89, "soMe": 1202, "phuGia": 491463.06, "dienLo": 27097015, "pt": 2376391, "cheBien": 791500, "tongCong": 29473406, "nam": 2025, "tyTrongLo": 40.669, "pgFerro": 10.054, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T5.25", "thang": 5, "sanLuong": 49979.12, "phoiNong": 47413.092, "phoiRaKho": 2566.028, "phoiCatNauLai": 232.08, "soMe": 1232, "phuGia": 492229.01, "dienLo": 27732631, "pt": 2456659, "cheBien": 765688, "tongCong": 30189290, "nam": 2025, "tyTrongLo": 40.567, "pgFerro": 9.849, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T6.25", "thang": 6, "sanLuong": 47750.548, "phoiNong": 44938.764, "phoiRaKho": 2811.784, "phoiCatNauLai": 200.04, "soMe": 1151, "phuGia": 443556.01, "dienLo": 26584288, "pt": 2164697, "cheBien": 714874, "tongCong": 28748985, "nam": 2025, "tyTrongLo": 41.486, "pgFerro": 9.289, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T7.25", "thang": 7, "sanLuong": 51871.022, "phoiNong": 48164.508, "phoiRaKho": 3706.514, "phoiCatNauLai": 212.48, "soMe": 1239, "phuGia": 480414.99, "dienLo": 28565141, "pt": 2329796, "cheBien": 757802, "tongCong": 30894937, "nam": 2025, "tyTrongLo": 41.865, "pgFerro": 9.262, "giaiDoan": "12 tháng trước đó"}, {"thoiGian": "T8.25", "thang": 8, "sanLuong": 51811.024, "phoiNong": 47540.424, "phoiRaKho": 4270.6, "phoiCatNauLai": 185.95, "soMe": 1240, "phuGia": 498931.98, "dienLo": 28598315, "pt": 2401841, "cheBien": 871559, "tongCong": 31000156, "nam": 2025, "tyTrongLo": 41.783, "pgFerro": 9.63, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T9.25", "thang": 9, "sanLuong": 45309.494, "phoiNong": 41018.196, "phoiRaKho": 4291.298, "phoiCatNauLai": 188.71, "soMe": 1091, "phuGia": 414334.0, "dienLo": 25549378, "pt": 2097620, "cheBien": 757859, "tongCong": 27646998, "nam": 2025, "tyTrongLo": 41.53, "pgFerro": 9.145, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T10.25", "thang": 10, "sanLuong": 53075.436, "phoiNong": 50079.204, "phoiRaKho": 2996.232, "phoiCatNauLai": 242.11, "soMe": 1252, "phuGia": 504698.1, "dienLo": 29732245, "pt": 2503811, "cheBien": 841646, "tongCong": 32236056, "nam": 2025, "tyTrongLo": 42.393, "pgFerro": 9.509, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T11.25", "thang": 11, "sanLuong": 53235.78, "phoiNong": 50368.452, "phoiRaKho": 2867.328, "phoiCatNauLai": 181.71, "soMe": 1255, "phuGia": 512981.96, "dienLo": 29507217, "pt": 2418234, "cheBien": 735331, "tongCong": 31925451, "nam": 2025, "tyTrongLo": 42.419, "pgFerro": 9.636, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T12.25", "thang": 12, "sanLuong": 50886.688, "phoiNong": 45519.618, "phoiRaKho": 5367.07, "phoiCatNauLai": 240.35, "soMe": 1195, "phuGia": 472439.35, "dienLo": 27801116, "pt": 2413121, "cheBien": 769002, "tongCong": 30214237, "nam": 2025, "tyTrongLo": 42.583, "pgFerro": 9.284, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T1.26", "thang": 1, "sanLuong": 54082.302, "phoiNong": 50027.328, "phoiRaKho": 4054.974, "phoiCatNauLai": 155.08, "soMe": 1270, "phuGia": 515970.67, "dienLo": 29553555, "pt": 2585695, "cheBien": 772562, "tongCong": 32139250, "nam": 2026, "tyTrongLo": 42.584, "pgFerro": 9.54, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T2.26", "thang": 2, "sanLuong": 31948.542, "phoiNong": 29424.696, "phoiRaKho": 2523.846, "phoiCatNauLai": 145.71, "soMe": 744, "phuGia": 310662.03, "dienLo": 17576125, "pt": 1446519, "cheBien": 465459, "tongCong": 19022644, "nam": 2026, "tyTrongLo": 42.942, "pgFerro": 9.724, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T3.26", "thang": 3, "sanLuong": 56669.814, "phoiNong": 51079.782, "phoiRaKho": 5590.032, "phoiCatNauLai": 233.3, "soMe": 1328, "phuGia": 542345.01, "dienLo": 31175234, "pt": 2453845, "cheBien": 738487, "tongCong": 33629079, "nam": 2026, "tyTrongLo": 42.673, "pgFerro": 9.57, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T4.26", "thang": 4, "sanLuong": 57428.822, "phoiNong": 51516.798, "phoiRaKho": 5912.024, "phoiCatNauLai": 320.06, "soMe": 1330, "phuGia": 547900.98, "dienLo": 31204880, "pt": 2454496, "cheBien": 756692, "tongCong": 33659376, "nam": 2026, "tyTrongLo": 43.18, "pgFerro": 9.541, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T5.26", "thang": 5, "sanLuong": 58017.804, "phoiNong": 52600.692, "phoiRaKho": 5417.112, "phoiCatNauLai": 381.09, "soMe": 1330, "phuGia": 558814.92, "dienLo": 31970080, "pt": 2391538, "cheBien": 776355, "tongCong": 34361618, "nam": 2026, "tyTrongLo": 43.622, "pgFerro": 9.632, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T6.26", "thang": 6, "sanLuong": 53842.572, "phoiNong": 50363.736, "phoiRaKho": 3478.836, "phoiCatNauLai": 316.494, "soMe": 1245, "phuGia": 556894.98, "dienLo": 29492111, "pt": 2332722, "cheBien": 677665, "tongCong": 31824833, "nam": 2026, "tyTrongLo": 43.247, "pgFerro": 10.343, "giaiDoan": "12 tháng hiện tại"}, {"thoiGian": "T7.26", "thang": 7, "sanLuong": 18865, "phoiNong": 18239, "phoiRaKho": 626, "phoiCatNauLai": 59.19, "soMe": 435, "phuGia": 194309.5, "dienLo": 10488940, "pt": 867790, "cheBien": null, "tongCong": 11356730, "nam": 2026, "tyTrongLo": 43.368, "pgFerro": 10.3, "giaiDoan": "12 tháng hiện tại"}];
+const DEFAULT_NMC = [{"thoiGian": "T1.24", "sanLuong": 37475.109, "danCan": 3130000, "loIF": 2633995, "phuTro": 904476, "thanhPham": 120700, "tongCong": 6668471, "thang": 1, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T2.24", "sanLuong": 21505.031, "danCan": 1720000, "loIF": 1503750, "phuTro": 550386, "thanhPham": 70300, "tongCong": 3774136, "thang": 2, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T3.24", "sanLuong": 35964.67, "danCan": 2980000, "loIF": 2571666, "phuTro": 938739, "thanhPham": 120100, "tongCong": 6490405, "thang": 3, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T4.24", "sanLuong": 36190.692, "danCan": 3000000, "loIF": 2205157, "phuTro": 838470, "thanhPham": 116400, "tongCong": 6043627, "thang": 4, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T5.24", "sanLuong": 39747.306, "danCan": 3255961, "loIF": 2065071, "phuTro": 899545, "thanhPham": 127000, "tongCong": 6220577, "thang": 5, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T6.24", "sanLuong": 42353.842, "danCan": 3428967, "loIF": 2031811, "phuTro": 913231, "thanhPham": 125300, "tongCong": 6374009, "thang": 6, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T7.24", "sanLuong": 40617.582, "danCan": 3224173, "loIF": 1825625, "phuTro": 952319, "thanhPham": 122300, "tongCong": 6002117, "thang": 7, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T8.24", "sanLuong": 36500.057, "danCan": 3040132, "loIF": 1425365, "phuTro": 796217, "thanhPham": 112100, "tongCong": 5261714, "thang": 8, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T9.24", "sanLuong": 37100.227, "danCan": 3140000, "loIF": 1404741, "phuTro": 883365, "thanhPham": 116000, "tongCong": 5428106, "thang": 9, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T10.24", "sanLuong": 40565.458, "danCan": 3510000, "loIF": 1157764, "phuTro": 917926, "thanhPham": 121700, "tongCong": 5585690, "thang": 10, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T11.24", "sanLuong": 41389.734, "danCan": 3490000, "loIF": 983325, "phuTro": 918121, "thanhPham": 122500, "tongCong": 5391446, "thang": 11, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T12.24", "sanLuong": 43211.128, "danCan": 3580000, "loIF": 922309, "phuTro": 960384, "thanhPham": 123800, "tongCong": 5462693, "thang": 12, "nam": 2024, "giaiDoan": null}, {"thoiGian": "T1.25", "sanLuong": 32504.223, "danCan": 2720707, "loIF": 677171, "phuTro": 752659, "thanhPham": 89100, "tongCong": 4150537, "thang": 1, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T2.25", "sanLuong": 37495.108, "danCan": 3020000, "loIF": 800630, "phuTro": 805999, "thanhPham": 103200, "tongCong": 4626629, "thang": 2, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T3.25", "sanLuong": 47976.49, "danCan": 3810000, "loIF": 1084666, "phuTro": 997393, "thanhPham": 128500, "tongCong": 5892059, "thang": 3, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T4.25", "sanLuong": 44916.282, "danCan": 3480000, "loIF": 991985, "phuTro": 963909, "thanhPham": 121300, "tongCong": 5435894, "thang": 4, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T5.25", "sanLuong": 46108.391, "danCan": 3596364, "loIF": 773309, "phuTro": 894791, "thanhPham": 122969, "tongCong": 5264464, "thang": 5, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T6.25", "sanLuong": 43672.932, "danCan": 3610000, "loIF": 840382, "phuTro": 878754, "thanhPham": 123700, "tongCong": 5329136, "thang": 6, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T7.25", "sanLuong": 46518.299, "danCan": 3910000, "loIF": 920636, "phuTro": 899462, "thanhPham": 129200, "tongCong": 5730098, "thang": 7, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T8.25", "sanLuong": 46241.823, "danCan": 3726455, "loIF": 910657, "phuTro": 855528, "thanhPham": 126500, "tongCong": 5492640, "thang": 8, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T9.25", "sanLuong": 39937.288, "danCan": 3400000, "loIF": 833443, "phuTro": 764511, "thanhPham": 110500, "tongCong": 4997954, "thang": 9, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T10.25", "sanLuong": 48633.042, "danCan": 3900000, "loIF": 936322, "phuTro": 990944, "thanhPham": 126900, "tongCong": 5827266, "thang": 10, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T11.25", "sanLuong": 48914.602, "danCan": 3760000, "loIF": 939466, "phuTro": 981437, "thanhPham": 119500, "tongCong": 5680903, "thang": 11, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T12.25", "sanLuong": 44140.07, "danCan": 3600000, "loIF": 904137, "phuTro": 885999, "thanhPham": 119700, "tongCong": 5390136, "thang": 12, "nam": 2025, "giaiDoan": null}, {"thoiGian": "T1.26", "sanLuong": 48496.877, "danCan": 3817952, "loIF": 980543, "phuTro": 1018664, "thanhPham": 121800, "tongCong": 5817159, "thang": 1, "nam": 2026, "giaiDoan": null}, {"thoiGian": "T2.26", "sanLuong": 28585.939, "danCan": 2150000, "loIF": 661724, "phuTro": 521486, "thanhPham": 70200, "tongCong": 3333210, "thang": 2, "nam": 2026, "giaiDoan": null}, {"thoiGian": "T3.26", "sanLuong": 49761.51, "danCan": 4070000, "loIF": 1018893, "phuTro": 948457, "thanhPham": 130700, "tongCong": 6037350, "thang": 3, "nam": 2026, "giaiDoan": null}, {"thoiGian": "T4.26", "sanLuong": 50003.105, "danCan": 3980000, "loIF": 1061165, "phuTro": 887695, "thanhPham": 131000, "tongCong": 5928860, "thang": 4, "nam": 2026, "giaiDoan": null}, {"thoiGian": "T5.26", "sanLuong": 51045.104, "danCan": 3980000, "loIF": 1032667, "phuTro": 1064078, "thanhPham": 122700, "tongCong": 6076745, "thang": 5, "nam": 2026, "giaiDoan": null}, {"thoiGian": "T6.26", "sanLuong": 48979.591, "danCan": 3780000, "loIF": 909884, "phuTro": 1005894, "thanhPham": 123500, "tongCong": 5695778, "thang": 6, "nam": 2026, "giaiDoan": null}];
+
+const FIELD_META = {
+  NML: {
+    label: 'NML — Nhà máy luyện',
+    sub: 'Sản lượng, tiêu hao và chi phí luyện phôi theo tháng',
+    keyField: 'sanLuong',
+    costFields: [
+      {k:'phuGia', label:'Phụ gia', color:'#f2c94c'},
+      {k:'dienLo', label:'Điện lò', color:'#ff7a3d'},
+      {k:'pt', label:'PT', color:'#4fb2e8'},
+      {k:'cheBien', label:'Chế biến', color:'#7c8fac'},
+    ],
+    unitCostField: 'tongCong',
+    gauge: {field:'tyTrongLo', label:'Tỷ trọng lò', cap:'% PHÔI NÓNG / SẢN LƯỢNG', max:60, color:'#ff7a3d'},
+    columns: [
+      {k:'thoiGian', label:'Tháng'},
+      {k:'sanLuong', label:'Sản lượng (t)', fmt:'num1'},
+      {k:'phoiNong', label:'Phôi nóng (t)', fmt:'num1'},
+      {k:'phoiRaKho', label:'Phôi ra kho (t)', fmt:'num1'},
+      {k:'soMe', label:'Số mẻ', fmt:'int'},
+      {k:'phuGia', label:'Phụ gia', fmt:'int'},
+      {k:'dienLo', label:'Điện lò', fmt:'int'},
+      {k:'pt', label:'PT', fmt:'int'},
+      {k:'cheBien', label:'Chế biến', fmt:'int'},
+      {k:'tongCong', label:'Tổng cộng', fmt:'int'},
+      {k:'tyTrongLo', label:'Tỷ trọng lò (%)', fmt:'num2'},
+      {k:'pgFerro', label:'PG Ferro', fmt:'num2'},
+    ]
+  },
+  NMC: {
+    label: 'NMC — Nhà máy cán',
+    sub: 'Sản lượng, dàn cán và thành phẩm theo tháng',
+    keyField: 'sanLuong',
+    costFields: [
+      {k:'danCan', label:'Dàn cán', color:'#4fb2e8'},
+      {k:'loIF', label:'Lò IF', color:'#ff7a3d'},
+      {k:'phuTro', label:'Phụ trợ', color:'#f2c94c'},
+      {k:'thanhPham', label:'Thành phẩm', color:'#7c8fac'},
+    ],
+    unitCostField: 'tongCong',
+    gauge: {field:null, label:'Thành phẩm / Sản lượng', cap:'% THÀNH PHẨM QUY ĐỔI', max:1, color:'#4fb2e8'},
+    columns: [
+      {k:'thoiGian', label:'Tháng'},
+      {k:'sanLuong', label:'Sản lượng (t)', fmt:'num1'},
+      {k:'danCan', label:'Dàn cán', fmt:'int'},
+      {k:'loIF', label:'Lò IF', fmt:'int'},
+      {k:'phuTro', label:'Phụ trợ', fmt:'int'},
+      {k:'thanhPham', label:'Thành phẩm', fmt:'int'},
+      {k:'tongCong', label:'Tổng cộng', fmt:'int'},
+    ]
+  }
+};
+
+let state = {
+  plant: 'NML',
+  data: { NML: [...DEFAULT_NML], NMC: [...DEFAULT_NMC] },
+  activeYear: 'all',
+};
+
+let charts = {};
+
+/* ============== FORMAT HELPERS ============== */
+const fmtNum = (v, digits=0) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  return Number(v).toLocaleString('vi-VN', {minimumFractionDigits:digits, maximumFractionDigits:digits});
+};
+const fmtCompact = (v) => {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  const abs = Math.abs(v);
+  if (abs >= 1e9) return (v/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2}) + ' tỷ';
+  if (abs >= 1e6) return (v/1e6).toLocaleString('vi-VN',{maximumFractionDigits:2}) + ' tr';
+  if (abs >= 1e3) return (v/1e3).toLocaleString('vi-VN',{maximumFractionDigits:1}) + ' k';
+  return fmtNum(v);
+};
+const cellFmt = (v, fmt) => {
+  if (v === null || v === undefined || v === '' ) return '—';
+  if (fmt === 'int') return fmtNum(v, 0);
+  if (fmt === 'num1') return fmtNum(v, 1);
+  if (fmt === 'num2') return fmtNum(v, 2);
+  return v;
+};
+
+function getYears(rows){
+  return [...new Set(rows.map(r=>r.nam).filter(v=>v!=null))].sort();
+}
+
+function filteredRows(){
+  const rows = state.data[state.plant];
+  if (state.activeYear === 'all') return rows;
+  return rows.filter(r => r.nam === state.activeYear);
+}
+
+/* ============== RENDER: TOP / NAV ============== */
+function renderTopbar(){
+  const meta = FIELD_META[state.plant];
+  document.body.classList.toggle('nmc-theme', state.plant === 'NMC');
+  document.getElementById('pageTitle').innerHTML = meta.label + ' <span class="period-pill" id="periodPill"></span>';
+  document.getElementById('pageSub').textContent = meta.sub;
+
+  const rows = state.data[state.plant];
+  const first = rows[0], last = rows[rows.length-1];
+  document.getElementById('periodPill').textContent = (first ? first.thoiGian : '—') + ' – ' + (last ? last.thoiGian : '—');
+
+  document.getElementById('navNML').classList.toggle('active', state.plant==='NML');
+  document.getElementById('navNMC').classList.toggle('active', state.plant==='NMC');
+
+  const years = getYears(rows);
+  const wrap = document.getElementById('yearFilters');
+  wrap.innerHTML = '';
+  const allChip = document.createElement('div');
+  allChip.className = 'year-chip' + (state.activeYear==='all' ? ' active' : '');
+  allChip.textContent = 'Tất cả';
+  allChip.onclick = () => { state.activeYear='all'; renderAll(); };
+  wrap.appendChild(allChip);
+  years.forEach(y=>{
+    const c = document.createElement('div');
+    c.className = 'year-chip' + (state.activeYear===y ? ' active' : '');
+    c.textContent = y;
+    c.onclick = () => { state.activeYear = y; renderAll(); };
+    wrap.appendChild(c);
+  });
+}
+
+/* ============== RENDER: KPI ============== */
+function renderKPIs(){
+  const rows = filteredRows();
+  const meta = FIELD_META[state.plant];
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = '';
+  if (!rows.length){ grid.innerHTML = '<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--text-low);padding:30px;">Không có dữ liệu cho lựa chọn hiện tại</div>'; return; }
+
+  const last = rows[rows.length-1];
+  const prev = rows.length>1 ? rows[rows.length-2] : null;
+
+  function delta(curr, prevVal){
+    if (curr==null || prevVal==null || prevVal===0) return null;
+    return ((curr-prevVal)/Math.abs(prevVal))*100;
+  }
+  function deltaHtml(d, invert=false){
+    if (d===null) return '<div class="delta"><span class="dtxt">không có dữ liệu kỳ trước</span></div>';
+    const up = invert ? d < 0 : d >= 0;
+    const arrow = d>=0 ? '▲' : '▼';
+    return `<div class="delta ${up?'up':'down'}">${arrow} ${Math.abs(d).toFixed(1)}% <span class="dtxt">so tháng trước</span></div>`;
+  }
+
+  const cards = [];
+  cards.push({
+    lbl: 'Sản lượng tháng ' + last.thoiGian, val: fmtNum(last.sanLuong,0), unit:'tấn',
+    delta: deltaHtml(delta(last.sanLuong, prev?.sanLuong))
+  });
+
+  if (state.plant === 'NML'){
+    cards.push({ lbl:'Số mẻ luyện', val: fmtNum(last.soMe,0), unit:'mẻ', delta: deltaHtml(delta(last.soMe, prev?.soMe)) });
+    cards.push({ lbl:'Tỷ trọng lò', val: fmtNum(last.tyTrongLo,2), unit:'%', delta: deltaHtml(delta(last.tyTrongLo, prev?.tyTrongLo)) });
+    const unitCost = last.tongCong && last.sanLuong ? last.tongCong/last.sanLuong : null;
+    const unitCostPrev = prev?.tongCong && prev?.sanLuong ? prev.tongCong/prev.sanLuong : null;
+    cards.push({ lbl:'Đơn giá / tấn', val: fmtNum(unitCost,0), unit:'đ/t', delta: deltaHtml(delta(unitCost, unitCostPrev), true) });
+    cards.push({ lbl:'Tổng chi phí', val: fmtCompact(last.tongCong), unit:'đ', delta: deltaHtml(delta(last.tongCong, prev?.tongCong), true) });
+  } else {
+    cards.push({ lbl:'Thành phẩm', val: fmtCompact(last.thanhPham), unit:'đ', delta: deltaHtml(delta(last.thanhPham, prev?.thanhPham)) });
+    cards.push({ lbl:'Dàn cán', val: fmtCompact(last.danCan), unit:'đ', delta: deltaHtml(delta(last.danCan, prev?.danCan), true) });
+    const unitCost = last.tongCong && last.sanLuong ? last.tongCong/last.sanLuong : null;
+    const unitCostPrev = prev?.tongCong && prev?.sanLuong ? prev.tongCong/prev.sanLuong : null;
+    cards.push({ lbl:'Đơn giá / tấn', val: fmtNum(unitCost,0), unit:'đ/t', delta: deltaHtml(delta(unitCost, unitCostPrev), true) });
+    cards.push({ lbl:'Tổng chi phí', val: fmtCompact(last.tongCong), unit:'đ', delta: deltaHtml(delta(last.tongCong, prev?.tongCong), true) });
+  }
+
+  cards.forEach(c=>{
+    const el = document.createElement('div');
+    el.className = 'kpi';
+    el.innerHTML = `<div class="lbl">${c.lbl}</div><div class="val">${c.val}<span class="unit">${c.unit}</span></div>${c.delta}`;
+    grid.appendChild(el);
+  });
+}
+
+/* ============== RENDER: CHARTS ============== */
+function destroyChart(id){ if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function renderProductionChart(){
+  const meta = FIELD_META[state.plant];
+  const rows = state.data[state.plant];
+  const years = getYears(rows);
+  const months = ['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'];
+  const palette = ['#7c8fac', state.plant==='NML' ? '#ff7a3d' : '#4fb2e8', '#f2c94c', '#43c98a'];
+
+  const datasets = years.map((y, i) => {
+    const byMonth = {};
+    rows.filter(r=>r.nam===y).forEach(r=> byMonth[r.thang] = r[meta.keyField]);
+    return {
+      label: String(y),
+      data: months.map((_,mi)=> byMonth[mi+1] ?? null),
+      borderColor: palette[i % palette.length],
+      backgroundColor: palette[i % palette.length] + '22',
+      borderWidth: 2.5,
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      pointBackgroundColor: palette[i % palette.length],
+      tension: .35,
+      spanGaps: true,
+    };
+  });
+
+  destroyChart('production');
+  const ctx = document.getElementById('chartProduction');
+  charts.production = new Chart(ctx, {
+    type: 'line',
+    data: { labels: months, datasets },
+    options: chartOptsLine('tấn')
+  });
+}
+
+function chartOptsLine(unit){
+  return {
+    responsive:true, maintainAspectRatio:false,
+    interaction: { mode:'index', intersect:false },
+    plugins:{
+      legend:{ labels:{ color:'#a7b2c2', font:{family:"'Inter',sans-serif", size:11.5}, usePointStyle:true, pointStyle:'circle', boxWidth:7 } },
+      tooltip:{ backgroundColor:'#1a222b', borderColor:'#263140', borderWidth:1, titleColor:'#e9edf3', bodyColor:'#a7b2c2', padding:10,
+        callbacks:{ label: (c)=> ` ${c.dataset.label}: ${fmtNum(c.parsed.y, unit==='tấn'?1:0)} ${unit}` } }
+    },
+    scales:{
+      x:{ grid:{ color:'#1d2630' }, ticks:{ color:'#66748a', font:{size:11} } },
+      y:{ grid:{ color:'#1d2630' }, ticks:{ color:'#66748a', font:{size:11}, callback:(v)=>fmtCompact(v) } }
+    }
+  };
+}
+
+function renderCostChart(){
+  const meta = FIELD_META[state.plant];
+  const rows = filteredRows();
+  document.getElementById('costUnit').textContent = 'VNĐ';
+
+  const datasets = meta.costFields.map(f => ({
+    label: f.label,
+    data: rows.map(r => r[f.k]),
+    backgroundColor: f.color + 'cc',
+    borderRadius: 3,
+    stack: 'cost',
+  }));
+
+  destroyChart('cost');
+  charts.cost = new Chart(document.getElementById('chartCost'), {
+    type: 'bar',
+    data: { labels: rows.map(r=>r.thoiGian), datasets },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ labels:{ color:'#a7b2c2', font:{family:"'Inter',sans-serif", size:11}, usePointStyle:true, pointStyle:'circle', boxWidth:7 } },
+        tooltip:{ backgroundColor:'#1a222b', borderColor:'#263140', borderWidth:1, titleColor:'#e9edf3', bodyColor:'#a7b2c2', padding:10,
+          callbacks:{ label: (c)=> ` ${c.dataset.label}: ${fmtCompact(c.parsed.y)} đ` } }
+      },
+      scales:{
+        x:{ stacked:true, grid:{ display:false }, ticks:{ color:'#66748a', font:{size:10.5}, maxRotation:0, autoSkip:true, maxTicksLimit:12 } },
+        y:{ stacked:true, grid:{ color:'#1d2630' }, ticks:{ color:'#66748a', font:{size:11}, callback:(v)=>fmtCompact(v) } }
+      }
+    }
+  });
+}
+
+function renderUnitCostChart(){
+  const meta = FIELD_META[state.plant];
+  const rows = filteredRows();
+  const unitCosts = rows.map(r => (r.tongCong!=null && r.sanLuong) ? r.tongCong / r.sanLuong : null);
+  const accent = state.plant==='NML' ? '#ff7a3d' : '#4fb2e8';
+
+  destroyChart('unitcost');
+  charts.unitcost = new Chart(document.getElementById('chartUnitCost'), {
+    data: { labels: rows.map(r=>r.thoiGian),
+      datasets:[
+        { type:'bar', label:'Tổng chi phí', data: rows.map(r=>r.tongCong), backgroundColor:'#2a3341', borderRadius:3, yAxisID:'y' },
+        { type:'line', label:'Đơn giá / tấn', data: unitCosts, borderColor: accent, backgroundColor: accent, borderWidth:2.5, pointRadius:3, tension:.3, yAxisID:'y1' }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ labels:{ color:'#a7b2c2', font:{family:"'Inter',sans-serif", size:11}, usePointStyle:true, pointStyle:'circle', boxWidth:7 } },
+        tooltip:{ backgroundColor:'#1a222b', borderColor:'#263140', borderWidth:1, titleColor:'#e9edf3', bodyColor:'#a7b2c2', padding:10,
+          callbacks:{ label:(c)=> c.dataset.type==='line' ? ` Đơn giá: ${fmtNum(c.parsed.y,0)} đ/t` : ` Tổng: ${fmtCompact(c.parsed.y)} đ` } }
+      },
+      scales:{
+        x:{ grid:{ display:false }, ticks:{ color:'#66748a', font:{size:10.5}, maxRotation:0, autoSkip:true, maxTicksLimit:12 } },
+        y:{ position:'left', grid:{ color:'#1d2630' }, ticks:{ color:'#66748a', font:{size:11}, callback:(v)=>fmtCompact(v) } },
+        y1:{ position:'right', grid:{ display:false }, ticks:{ color: accent, font:{size:11}, callback:(v)=>fmtCompact(v) } }
+      }
+    }
+  });
+}
+
+function renderGauge(){
+  const rows = state.data[state.plant];
+  const meta = FIELD_META[state.plant];
+  const last = rows[rows.length - 1];
+  document.getElementById('gaugeTitle').textContent = meta.gauge.label;
+  document.getElementById('gaugeCap').textContent = meta.gauge.cap;
+
+  let value, max = meta.gauge.max, display, gaugeRowHtml = '';
+  if (state.plant === 'NML'){
+    value = last?.tyTrongLo ?? 0;
+    display = fmtNum(value, 2) + '%';
+    const prev = rows[rows.length-2];
+    gaugeRowHtml = `
+      <div class="gi"><b>${fmtNum(last?.pgFerro,2)}%</b><span>PG Ferro</span></div>
+      <div class="gi"><b>${fmtNum(last?.phoiRaKho,0)}</b><span>Phôi ra kho (t)</span></div>
+      <div class="gi"><b>${prev ? fmtNum(prev.tyTrongLo,2)+'%' : '—'}</b><span>Tháng trước</span></div>`;
+  } else {
+    value = (last?.thanhPham && last?.sanLuong) ? Math.min(last.thanhPham / last.sanLuong, max) : 0;
+    display = last?.sanLuong ? fmtNum((last.thanhPham/last.sanLuong)*100, 2) + '%' : '—';
+    const costPerTon = last?.tongCong && last?.sanLuong ? last.tongCong/last.sanLuong : null;
+    gaugeRowHtml = `
+      <div class="gi"><b>${fmtNum(last?.sanLuong,0)}</b><span>Sản lượng (t)</span></div>
+      <div class="gi"><b>${fmtCompact(costPerTon)}</b><span>Đ.giá/tấn</span></div>
+      <div class="gi"><b>${last?.thang ?? '—'}/${last?.nam ?? '—'}</b><span>Kỳ báo cáo</span></div>`;
+  }
+  document.getElementById('gaugeVal').textContent = display;
+  document.getElementById('gaugeVal').style.color = meta.gauge.color;
+  document.getElementById('gaugeRow').innerHTML = gaugeRowHtml;
+
+  const pct = max ? Math.min(Math.max(value / max, 0), 1) : 0;
+  destroyChart('gauge');
+  charts.gauge = new Chart(document.getElementById('chartGauge'), {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data: [pct, 1 - pct],
+        backgroundColor: [meta.gauge.color, '#1d2630'],
+        borderWidth: 0,
+        circumference: 220,
+        rotation: -110,
+        cutout: '78%',
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{enabled:false} },
+      animation:{ animateRotate:true, duration:700 },
+    }
+  });
+}
+
+/* ============== RENDER: TABLE ============== */
+function renderTable(){
+  const meta = FIELD_META[state.plant];
+  const rows = filteredRows();
+  document.getElementById('rowCountHint').textContent = rows.length + ' dòng';
+
+  const head = document.getElementById('tableHead');
+  head.innerHTML = meta.columns.map(c => `<th>${c.label}</th>`).join('');
+
+  const body = document.getElementById('tableBody');
+  body.innerHTML = rows.slice().reverse().map(r => {
+    return '<tr>' + meta.columns.map(c => `<td>${cellFmt(r[c.k], c.fmt)}</td>`).join('') + '</tr>';
+  }).join('');
+}
+
+function renderAll(){
+  renderTopbar();
+  renderKPIs();
+  renderProductionChart();
+  renderCostChart();
+  renderUnitCostChart();
+  renderGauge();
+  renderTable();
+}
+
+/* ============== NAV EVENTS ============== */
+document.getElementById('navNML').onclick = () => { state.plant='NML'; state.activeYear='all'; renderAll(); };
+document.getElementById('navNMC').onclick = () => { state.plant='NMC'; state.activeYear='all'; renderAll(); };
+
+/* ============== TOAST ============== */
+function showToast(msg, ok=true){
+  const t = document.getElementById('toast');
+  document.getElementById('toastDot').style.display = ok ? 'block':'none';
+  document.getElementById('toastDot').className = ok ? 'dotok' : 'doterr';
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(()=> t.classList.remove('show'), 3600);
+}
+
+/* ============== IMPORT NEW DATA ============== */
+const NML_KEYS = ['thoiGian','thang','sanLuong','phoiNong','phoiRaKho','phoiCatNauLai','soMe','phuGia','dienLo','pt','cheBien','tongCong','nam','tyTrongLo','pgFerro','giaiDoan'];
+const NMC_KEYS = ['thoiGian','sanLuong','danCan','loIF','phuTro','thanhPham','tongCong','thang','nam','giaiDoan'];
+
+function findHeaderRow(sheetRows){
+  for (let i=0;i<sheetRows.length;i++){
+    if (sheetRows[i] && sheetRows[i].some(c => String(c).trim() === 'Thời gian')) return i;
+  }
+  return -1;
+}
+
+function parseSheetRows(sheetRows, keys){
+  const headerIdx = findHeaderRow(sheetRows);
+  if (headerIdx === -1) return null;
+  const headerRow = sheetRows[headerIdx];
+  // find offset of 'Thời gian' column to align subsequent columns
+  const startCol = headerRow.findIndex(c => String(c).trim() === 'Thời gian');
+  const out = [];
+  for (let r = headerIdx+1; r < sheetRows.length; r++){
+    const row = sheetRows[r];
+    if (!row || row[startCol] === undefined || row[startCol] === null || row[startCol] === '') continue;
+    const obj = {};
+    keys.forEach((k, i) => {
+      let v = row[startCol + i];
+      if (v === undefined) v = null;
+      obj[k] = v;
+    });
+    // normalize numeric-ish fields
+    ['thang','nam'].forEach(f => { if (obj[f] != null && obj[f] !== '') obj[f] = parseInt(obj[f]); });
+    if (obj.nam != null && obj.nam < 100) obj.nam += 2000;
+    if (obj.giaiDoan === '#NUM!') obj.giaiDoan = null;
+    out.push(obj);
+  }
+  return out;
+}
+
+function handleWorkbook(wb){
+  const sheetNames = wb.SheetNames;
+  let newNML = null, newNMC = null;
+
+  sheetNames.forEach(name => {
+    const ws = wb.Sheets[name];
+    const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+    const upper = name.trim().toUpperCase();
+    if (upper.includes('NML')) newNML = parseSheetRows(rows, NML_KEYS);
+    else if (upper.includes('NMC')) newNMC = parseSheetRows(rows, NMC_KEYS);
+  });
+
+  // fallback: single-sheet CSV/file — try to detect by header content
+  if (!newNML && !newNMC && sheetNames.length){
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetNames[0]], {header:1, raw:true, defval:null});
+    const headerIdx = findHeaderRow(rows);
+    if (headerIdx > -1){
+      const headerRow = rows[headerIdx].map(c => String(c).trim());
+      if (headerRow.includes('Phôi nóng')) newNML = parseSheetRows(rows, NML_KEYS);
+      else if (headerRow.includes('Dàn cán')) newNMC = parseSheetRows(rows, NMC_KEYS);
+    }
+  }
+
+  if (!newNML && !newNMC){
+    showToast('Không tìm thấy dữ liệu hợp lệ (cần cột "Thời gian" và sheet NML/NMC).', false);
+    return;
+  }
+
+  if (newNML && newNML.length) state.data.NML = newNML;
+  if (newNMC && newNMC.length) state.data.NMC = newNMC;
+
+  const parts = [];
+  if (newNML) parts.push(`NML: ${newNML.length} dòng`);
+  if (newNMC) parts.push(`NMC: ${newNMC.length} dòng`);
+  document.getElementById('updatedNote').textContent = 'Đã cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN');
+  state.activeYear = 'all';
+  renderAll();
+  showToast('Cập nhật dữ liệu thành công — ' + parts.join(' · '));
+}
+
+document.getElementById('btnImport').onclick = () => document.getElementById('fileInput').click();
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (evt) => {
+    try{
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:false});
+      handleWorkbook(wb);
+    }catch(err){
+      console.error(err);
+      showToast('Lỗi khi đọc file: ' + err.message, false);
+    }
+  };
+  reader.onerror = () => showToast('Không thể đọc file đã chọn.', false);
+  reader.readAsArrayBuffer(file);
+  e.target.value = '';
+});
+
+document.getElementById('btnReset').onclick = () => {
+  state.data = { NML: [...DEFAULT_NML], NMC: [...DEFAULT_NMC] };
+  state.activeYear = 'all';
+  document.getElementById('updatedNote').textContent = 'Dữ liệu gốc từ Data.xlsx';
+  renderAll();
+  showToast('Đã khôi phục dữ liệu gốc.');
+};
+
+/* ============== INIT ============== */
+Chart.defaults.font.family = "'Inter', sans-serif";
+renderAll();
+</script>
+</body>
+</html>
